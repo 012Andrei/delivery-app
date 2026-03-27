@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Karasa Delivery — Karasa Foods Inc.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div id="apiWarning" class="api-warning hidden">
+    ⚠️ Google Maps API key not configured. 
+    <a href="#" onclick="showSetup()">Click here to set it up</a>
+  </div>
+
+  <header class="header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">🚚</div>
+        <div class="brand-text">
+          <span class="brand-name">Karasa Delivery</span>
+          <span class="brand-sub">Karasa Foods Inc.</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="theme-toggle" title="Toggle map day/night">
+          <span class="theme-label">☀️</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="mapThemeToggle" onchange="toggleMapTheme()" />
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="theme-label">🌙</span>
+        </div>
+        <button class="btn-ghost" onclick="showRateSettings()">⚙️ Rates</button>
+        <button class="btn-ghost" onclick="showHistory()">📋 History</button>
+        <button class="btn-usage" id="usageNavBtn" onclick="showUsage()" title="Google Maps API usage this month">
+          <span class="usage-dot" id="usageDot"></span> API Usage
+        </button>
+        <button class="btn-ghost" onclick="newDelivery()">+ New</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-layout">
+    <section class="panel panel-form">
+
+      <!-- RIDER -->
+      <div class="form-section">
+        <div class="section-label"><span class="dot dot-blue"></span> RIDER</div>
+        <div class="rider-wrap">
+          <span class="rider-emoji">🏍️</span>
+          <input type="text" id="riderName" class="rider-input" placeholder="Rider name (e.g. Kuya Jun)" />
+        </div>
+      </div>
+
+      <!-- PICKUP -->
+      <div class="form-section">
+        <div class="section-label"><span class="dot dot-green"></span> PICKUP</div>
+        <div class="stop-card pickup-card">
+          <div class="stop-header">
+            <div class="stop-pin pin-a">A</div>
+            <div class="stop-details">
+              <div class="address-input-wrap">
+                <input type="text" id="pickupInput" class="address-input"
+                  placeholder="Enter pickup address" autocomplete="off" />
+                <div class="autocomplete-dropdown" id="pickupDropdown"></div>
+              </div>
+              <input type="hidden" id="pickupPlaceId" />
+              <input type="hidden" id="pickupLat" />
+              <input type="hidden" id="pickupLng" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DROPS -->
+      <div class="form-section">
+        <div class="section-label">
+          <span class="dot dot-red"></span> DROPS
+          <span class="badge" id="dropCount">0</span>
+          <span class="drag-hint">drag ☰ to reorder</span>
+        </div>
+        <div id="stopsContainer"></div>
+        <button class="btn-add-stop" onclick="addStop()"><span>+</span> Add Drop Stop</button>
+      </div>
+
+      <!-- SUMMARY -->
+      <div class="form-section" id="summarySection" style="display:none">
+        <div class="section-label">📦 DELIVERY SUMMARY</div>
+        <div class="summary-card">
+          <div class="summary-row">
+            <span>Rider</span>
+            <span id="sumRider" class="summary-val">—</span>
+          </div>
+          <div class="summary-row">
+            <span>Total Distance</span>
+            <span id="sumDistance" class="summary-val">—</span>
+          </div>
+          <div class="summary-row">
+            <span>Base Fare</span>
+            <span id="sumBase" class="summary-val">—</span>
+          </div>
+          <div class="summary-row">
+            <span>Distance Charge</span>
+            <span id="sumDistCharge" class="summary-val">—</span>
+          </div>
+          <div class="summary-row">
+            <span>Drop Charge (<span id="sumDropCount">0</span> drops)</span>
+            <span id="sumDropCharge" class="summary-val">—</span>
+          </div>
+          <div class="summary-divider"></div>
+          <div class="summary-row total-row">
+            <span>TOTAL</span>
+            <span id="sumTotal" class="summary-val total-val">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ACTIONS -->
+      <div class="form-actions">
+        <button class="btn-optimize" onclick="calculateRoute(true)">🗺️ Optimize Route</button>
+        <button class="btn-calculate" onclick="calculateRoute(false)">Calculate</button>
+      </div>
+
+    </section>
+
+    <!-- MAP -->
+    <section class="panel panel-map">
+      <div id="map"></div>
+      <div id="mapPlaceholder" class="map-placeholder">
+        <div class="map-placeholder-inner">
+          <div class="map-icon">🗺️</div>
+          <p>Add addresses to see the route on the map</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: RATES -->
+  <div class="modal-backdrop" id="rateModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Delivery Rate Settings</h2>
+        <button class="modal-close" onclick="closeModal('rateModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="rate-grid">
+          <div class="rate-item">
+            <label>Base Fare (₱)</label>
+            <p class="rate-hint">Flat fee for any delivery</p>
+            <input type="number" id="rateBase" value="60" min="0" step="5" />
+          </div>
+          <div class="rate-item">
+            <label>Per KM Rate (₱/km)</label>
+            <p class="rate-hint">Charge per kilometer</p>
+            <input type="number" id="ratePerKm" value="15" min="0" step="1" />
+          </div>
+          <div class="rate-item">
+            <label>Per Drop Fee (₱)</label>
+            <p class="rate-hint">Extra fee per stop</p>
+            <input type="number" id="ratePerDrop" value="20" min="0" step="5" />
+          </div>
+          <div class="rate-item">
+            <label>Free KM (km)</label>
+            <p class="rate-hint">KMs in base fare</p>
+            <input type="number" id="rateFreeKm" value="3" min="0" step="1" />
+          </div>
+        </div>
+        <div class="rate-preview">
+          <strong>Sample:</strong> 10km, 3 drops → <span id="ratePreviewVal">₱0</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-save" onclick="saveRates()">Save Rates</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD/EDIT STOP -->
+  <div class="modal-backdrop" id="stopModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="stopModalTitle">📍 Add Drop Stop</h2>
+        <button class="modal-close" onclick="closeModal('stopModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="stop-form-grid">
+          <div class="field full">
+            <label>Delivery Address *</label>
+            <div class="address-input-wrap">
+              <input type="text" id="modalAddressInput" class="address-input"
+                placeholder="Start typing address..." autocomplete="off" />
+              <div class="autocomplete-dropdown" id="modalDropdown"></div>
+            </div>
+            <input type="hidden" id="modalPlaceId" />
+            <input type="hidden" id="modalLat" />
+            <input type="hidden" id="modalLng" />
+          </div>
+          <div class="field full">
+            <label>Customer Name</label>
+            <input type="text" id="modalCustomerName" placeholder="e.g. Juan dela Cruz" />
+          </div>
+          <div class="field">
+            <label>Contact Number</label>
+            <input type="tel" id="modalContact" placeholder="09XX-XXX-XXXX" />
+          </div>
+          <div class="field">
+            <label>Est. Delivery Time</label>
+            <input type="time" id="modalTime" />
+          </div>
+          <div class="field full">
+            <label>Order / Item Description</label>
+            <input type="text" id="modalItems" placeholder="e.g. 2x Karasa Longganisa, 1x Tocino" />
+          </div>
+          <div class="field full">
+            <label>Delivery Notes</label>
+            <textarea id="modalNotes" placeholder="e.g. Leave at guard, Call before delivery" rows="2"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeModal('stopModal')">Cancel</button>
+        <button class="btn-save" id="stopModalSaveBtn" onclick="saveStop()">Add Stop</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORY -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2>📋 Delivery History</h2>
+        <button class="modal-close" onclick="closeModal('historyModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="historyList"></div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between">
+        <button class="btn-export" onclick="exportHistory()">📥 Export CSV</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn-danger-sm" onclick="clearHistory()">🗑️ Clear All</button>
+          <button class="btn-cancel" onclick="closeModal('historyModal')">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETUP -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2>🔑 Google Maps API Setup</h2>
+        <button class="modal-close" onclick="closeModal('setupModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setup-steps">
+          <div class="setup-step"><div class="step-num">1</div><div>Go to <a href="https://console.cloud.google.com" target="_blank">console.cloud.google.com</a> and sign in with Google</div></div>
+          <div class="setup-step"><div class="step-num">2</div><div>Create a new project (e.g. <strong>Karasa Delivery</strong>)</div></div>
+          <div class="setup-step"><div class="step-num">3</div><div>Enable these 4 APIs: <strong>Maps JavaScript API, Places API, Directions API, Geocoding API</strong></div></div>
+          <div class="setup-step"><div class="step-num">4</div><div>Go to <strong>Credentials → Create API Key</strong> and copy it</div></div>
+          <div class="setup-step"><div class="step-num">5</div><div>Open <code>.env</code> in the app folder and paste: <div class="code-block">GOOGLE_MAPS_API_KEY=your_key_here</div></div></div>
+          <div class="setup-step"><div class="step-num">6</div><div>Restart: <code>node server.js</code> then refresh this page</div></div>
+          <div class="setup-note">💡 Google gives $200 free credit/month — enough for a small food delivery business. Add a billing account but you won't be charged unless you exceed the limit.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL: API USAGE MONITOR -->
+  <div class="modal-backdrop" id="usageModal">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2>📊 Google Maps API Usage</h2>
+        <button class="modal-close" onclick="closeModal('usageModal')">✕</button>
+      </div>
+      <div class="modal-body" id="usageModalBody">
+        <div class="usage-loading">Loading usage data...</div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px">
+        <div style="font-size:11px;color:var(--text3);max-width:320px;line-height:1.6;">
+          ⚠️ Estimates based on local call counts. Verify exact charges at
+          <a href="https://console.cloud.google.com/billing" target="_blank">Google Cloud Console</a>.
+          Resets automatically on the 1st of each month.
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-danger-sm" onclick="resetUsage()">↺ Reset Counter</button>
+          <button class="btn-cancel" onclick="closeModal('usageModal')">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>
