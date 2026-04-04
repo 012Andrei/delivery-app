@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Isabel's PH | Rider App</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="rider.css">
+</head>
+<body>
+
+    <!-- Loading -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p>Please wait...</p>
+    </div>
+
+    <!-- ── LOGIN SCREEN ──────────────────────────────────────────────────── -->
+    <div id="loginScreen" class="screen active">
+        <div class="login-container">
+            <div class="brand-logo">
+                <i class="fas fa-motorcycle"></i>
+                <h1>Isabel's <span>PH</span></h1>
+                <p>Rider Access Portal</p>
+            </div>
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="loginUsername" class="input-field" placeholder="Enter your username" autocomplete="username">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" class="input-field" placeholder="Enter your password" autocomplete="current-password">
+            </div>
+            <button id="loginBtn" class="primary-btn block-btn">Login to Dispatch</button>
+        </div>
+    </div>
+
+    <!-- ── DASHBOARD SCREEN ──────────────────────────────────────────────── -->
+    <div id="dashboardScreen" class="screen">
+        <header class="app-header">
+            <div>
+                <h2 id="welcomeRiderName">Hello, Rider</h2>
+                <span id="statusBadge" class="status-badge active"><i class="fas fa-circle"></i> Online</span>
+            </div>
+            <div class="header-actions">
+                <button id="availabilityBtn" class="avail-btn avail-online">
+                    <i class="fas fa-toggle-on"></i> Online
+                </button>
+                <button id="logoutBtn" class="icon-btn"><i class="fas fa-sign-out-alt"></i></button>
+            </div>
+        </header>
+
+        <div class="tab-container">
+            <div class="tab active" data-tab="pending">Available Jobs</div>
+            <div class="tab" data-tab="completed">Completed</div>
+        </div>
+
+        <main class="content-area" id="jobsList"></main>
+    </div>
+
+    <!-- ── JOB DETAILS SCREEN ────────────────────────────────────────────── -->
+    <div id="jobDetailsScreen" class="screen">
+        <header class="app-header back-header">
+            <button class="icon-btn" id="backToDashBtn"><i class="fas fa-arrow-left"></i></button>
+            <h2>Job Details</h2>
+            <div style="width:32px;"></div>
+        </header>
+
+        <main class="content-area">
+            <div class="job-summary-card">
+                <div class="job-id-row">
+                    <span id="detailJobId" class="badge">#ID</span>
+                    <span id="detailJobFare" class="fare">₱0</span>
+                </div>
+                <div id="detailJobMeta" class="detail-meta-row"></div>
+                <button id="openMapBtn" class="secondary-btn block-btn map-btn">
+                    <i class="fas fa-route"></i> Full Route via Google Maps
+                </button>
+            </div>
+
+            <div class="timeline-container" id="timelineList"></div>
+        </main>
+    </div>
+
+    <!-- ── AVAILABILITY MODAL ────────────────────────────────────────────── -->
+    <div id="availabilityModal" class="modal-sheet">
+        <div class="modal-sheet-content">
+            <div class="modal-header">
+                <h3>Update Availability</h3>
+                <p id="availStatusText"></p>
+            </div>
+            <div id="unavailableReasonGroup" class="form-group" style="margin-bottom:20px;">
+                <label style="font-size:0.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;display:block;margin-bottom:8px;">
+                    Reason for going offline
+                </label>
+                <select id="unavailableReason" class="input-field" style="font-size:0.9rem;">
+                    <option value="">— Select a reason —</option>
+                    <option value="Break / Rest">Break / Rest</option>
+                    <option value="Lunch Break">Lunch Break</option>
+                    <option value="Vehicle Issue">Vehicle Issue</option>
+                    <option value="Personal Errand">Personal Errand</option>
+                    <option value="End of Shift">End of Shift</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <button id="confirmAvailBtn" class="primary-btn block-btn">Confirm</button>
+            <button id="cancelAvailBtn" class="text-btn block-btn">Cancel</button>
+        </div>
+    </div>
+
+    <!-- ── SINGLE-DROP POD MODAL ─────────────────────────────────────────── -->
+    <div id="singlePodModal" class="modal-sheet">
+        <div class="modal-sheet-content">
+            <div class="modal-header">
+                <h3><i class="fas fa-camera" style="color:var(--primary);"></i> Proof of Delivery</h3>
+                <p id="podDropLabel">Drop address here</p>
+            </div>
+
+            <div class="pod-capture-area">
+                <label id="podCameraLabel" class="pod-capture-btn" for="singlePodFile">
+                    <i class="fas fa-camera"></i>
+                    <span>Tap to capture / select photo</span>
+                </label>
+                <img id="podPreviewImg" class="pod-preview-img" src="" alt="Preview" style="display:none;">
+                <input type="file" id="singlePodFile" accept="image/*" capture="environment" style="display:none;">
+            </div>
+
+            <button id="submitSinglePodBtn" class="primary-btn block-btn" style="margin-top:15px;">
+                <i class="fas fa-upload"></i> Submit POD
+            </button>
+            <button id="cancelSinglePodBtn" class="text-btn block-btn">Cancel</button>
+        </div>
+    </div>
+
+    <script type="module" src="rider.js"></script>
+</body>
+</html>
