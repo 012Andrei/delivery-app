@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-import { getFirestore, collection, getDocs, doc, query, where, updateDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, query, where, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
 // POD images: Cloudinary free tier (no Firebase Storage / no Blaze billing needed).
 // Cloud name: Dashboard (top) or Settings.
@@ -78,6 +78,69 @@ let currentTab       = 'pending';
 let jobsData         = [];
 let activeJob        = null;
 let activePodDropIdx = null;
+let jobsRealtimeUnsub = null;
+let jobsListenerPrimed = false;
+
+function stopJobsRealtimeListener() {
+    if (jobsRealtimeUnsub) {
+        jobsRealtimeUnsub();
+        jobsRealtimeUnsub = null;
+    }
+    jobsListenerPrimed = false;
+}
+
+function startJobsRealtimeListener() {
+    stopJobsRealtimeListener();
+    if (!currentRider) return;
+    const q = query(collection(db, "history"), where("rider", "==", currentRider.name));
+    jobsRealtimeUnsub = onSnapshot(
+        q,
+        (snapshot) => {
+            if (!jobsListenerPrimed) {
+                jobsListenerPrimed = true;
+                return;
+            }
+            snapshot.docChanges().forEach((change) => {
+                if (change.type !== "added") return;
+                const d = change.doc.data();
+                notifyNewJobAssignment(d, change.doc.id);
+                loadJobs({ silent: true }).catch(() => {});
+            });
+        },
+        (err) => console.error("Jobs realtime listener:", err)
+    );
+}
+
+function notifyNewJobAssignment(data, firestoreId) {
+    if (typeof navigator !== "undefined" && navigator.vibrate) {
+        try {
+            navigator.vibrate([100, 50, 100]);
+        } catch (_) {}
+    }
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const drops = data.dropsCount ?? 0;
+    const body = `Job #${data.id} · ${drops} stop(s) · ${data.total || "—"}`;
+    try {
+        new Notification("New order — Isabel's PH", {
+            body,
+            tag: `isabel-job-${firestoreId}`,
+            renotify: true,
+        });
+    } catch (e) {
+        console.warn("Notification failed:", e);
+    }
+}
+
+function updateNotifyButtonUI() {
+    const btn = document.getElementById("notifyToggleBtn");
+    if (!btn) return;
+    if (!("Notification" in window)) {
+        btn.style.display = "none";
+        return;
+    }
+    btn.style.display = "";
+    btn.classList.toggle("notify-on", Notification.permission === "granted");
+}
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 const showLoader   = () => document.getElementById('loadingOverlay').classList.remove('hidden');
@@ -92,7 +155,9 @@ window.onload = async () => {
     if (currentRider) {
         document.getElementById('welcomeRiderName').innerText = `Hello, ${currentRider.name}`;
         switchScreen('dashboardScreen');
+        updateNotifyButtonUI();
         await loadJobs();
+        startJobsRealtimeListener();
     } else {
         switchScreen('loginScreen');
     }
@@ -117,18 +182,45 @@ document.getElementById('loginBtn').onclick = async () => {
         localStorage.setItem('isabel_rider_obj', JSON.stringify(riderData));
         document.getElementById('welcomeRiderName').innerText = `Hello, ${riderData.name}`;
         switchScreen('dashboardScreen');
+        updateNotifyButtonUI();
         await loadJobs();
+        startJobsRealtimeListener();
     } catch (e) { console.error(e); alert("Login failed. Check your connection."); }
     hideLoader();
 };
 
 document.getElementById('logoutBtn').onclick = () => {
     if (confirm("Logout?")) {
+        stopJobsRealtimeListener();
         localStorage.removeItem('isabel_rider_obj');
         currentRider = null;
         document.getElementById('loginUsername').value = '';
         document.getElementById('loginPassword').value = '';
         switchScreen('loginScreen');
+    }
+};
+
+document.getElementById('notifyToggleBtn').onclick = async () => {
+    if (!("Notification" in window)) {
+        return alert("This browser does not support notifications.");
+    }
+    if (Notification.permission === "granted") {
+        return alert(
+            "Job alerts are on. You get a ping when dispatch assigns a new order to you.\n\n" +
+                "Tip: On mobile, leave this page open in a tab or add the site to your Home screen for more reliable alerts."
+        );
+    }
+    if (Notification.permission === "denied") {
+        return alert(
+            "Notifications are blocked for this site. Open the browser menu → Site settings (or App info) and allow notifications."
+        );
+    }
+    const p = await Notification.requestPermission();
+    updateNotifyButtonUI();
+    if (p === "granted") {
+        try {
+            new Notification("Isabel's PH", { body: "Job alerts are on. New orders will show here." });
+        } catch (_) {}
     }
 };
 
@@ -180,8 +272,10 @@ document.querySelectorAll('.tab').forEach(tab => {
 });
 
 // ── LOAD JOBS ─────────────────────────────────────────────────────────────────
-async function loadJobs() {
-    showLoader();
+/** @param {{ silent?: boolean }} [opts] silent=true skips full-screen loader (e.g. realtime refresh) */
+async function loadJobs(opts = {}) {
+    const silent = opts.silent === true;
+    if (!silent) showLoader();
     try {
         const rSnap = await getDocs(collection(db, "riders"));
         const fresh = rSnap.docs.find(d => d.id === currentRider.id);
@@ -201,7 +295,7 @@ async function loadJobs() {
         jobsData.sort((a, b) => new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time));
         renderJobs();
     } catch (e) { console.error("Error loading jobs:", e); }
-    hideLoader();
+    if (!silent) hideLoader();
 }
 
 // ── RENDER JOBS ───────────────────────────────────────────────────────────────
